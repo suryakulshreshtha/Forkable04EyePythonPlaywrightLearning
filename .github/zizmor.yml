@@ -1,0 +1,8 @@
+# Settings for zizmor, the workflow security linter that CI runs (workflow-lint.yml).
+rules:
+  # zizmor suggests GitHub's newer `$/` form for actions in this repository. This
+  # repo keeps the `./` form: every `uses: ./...` here runs right after checking
+  # out this repository, with nothing else cloned first, which is the case where
+  # `./` cannot load someone else's code.
+  self-repository:
+    disable: true

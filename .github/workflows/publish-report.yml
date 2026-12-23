@@ -11,11 +11,16 @@
 # This workflow is triggered BY another workflow (workflow_run), which is the
 # pattern to use when the publishing step needs permissions the test job
 # should not have.
+#
+# SECURITY LESSON: workflow_run also fires for CI runs on pull requests from
+# forks, and `branches: [main]` matches a fork's branch named main too. This
+# job holds pages: write, so the `if:` below only publishes a report from a
+# push to main in THIS repository (or a manual run), never one a fork built.
 # =============================================================================
 name: Publish report
 
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] guarded by the job's if: below
     workflows: ["CI"]
     types: [completed]
     branches: [main]
@@ -35,17 +40,24 @@ jobs:
   publish:
     # Publish whether the tests passed or failed -- a failure report is the one
     # you most want to read.
-    if: github.event.workflow_run.conclusion != 'skipped' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion != 'skipped'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download the combined report from the CI run
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: combined-report
@@ -64,11 +76,11 @@ jobs:
       # fresh fork does not need anyone to click through Settings first.
       # Without it this job dies with:
       #   HttpError: Not Found - Get Pages site failed
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         with:
           enablement: true
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

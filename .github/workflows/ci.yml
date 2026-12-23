@@ -21,12 +21,10 @@ on:
     branches: [main]
   workflow_dispatch:      # lets you re-run this pipeline manually from the UI
 
-# Least privilege. The default token can write to the repo; we only need reads
-# plus the ability to comment on the PR.
+# Least privilege. Every job gets a read-only token by default; the one job
+# that comments on the pull request (report, below) asks for that itself.
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
 
 # If you push three commits in a minute, only the newest one needs to run.
 # This single block is usually the biggest CI cost saving available.
@@ -50,7 +48,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-playwright
         with:
@@ -86,7 +86,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-playwright
         with:
@@ -108,7 +110,7 @@ jobs:
       - name: Run API tests
         run: pytest -m "api and not ui" --no-app -v
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-api
@@ -151,7 +153,9 @@ jobs:
             shard: 4
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-playwright
         with:
@@ -185,7 +189,7 @@ jobs:
       # the trace off the runner, and the trace is how you debug without
       # reproducing locally.
       - name: Upload report, traces, videos
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: report-${{ matrix.browser }}-py${{ matrix.python }}-shard${{ matrix.shard }}
@@ -204,7 +208,9 @@ jobs:
     timeout-minutes: 15
     continue-on-error: true      # <-- the whole point of this job
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-playwright
         with:
           browser: chromium
@@ -227,10 +233,12 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download every shard's artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: report-*
           path: all-reports
@@ -250,16 +258,16 @@ jobs:
           for dir in all-reports/*/; do
             name=$(basename "$dir")
             mkdir -p "site/$name"
-            cp -r "$dir"* "site/$name/" 2>/dev/null || true
+            cp -R "$dir"* "site/$name/" 2>/dev/null || true
             if [ -f "site/$name/report.html" ]; then
               echo "<li><a href=\"$name/report.html\">$name</a></li>" >> site/index.html
             fi
           done
           echo "</ul>" >> site/index.html
-          ls -R site | head -50
+          find site | head -50
 
       - name: Upload combined site
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: combined-report
           path: site/
@@ -274,7 +282,7 @@ jobs:
       - name: Comment result on the pull request
         if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
         continue-on-error: true
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const ui = '${{ needs.ui-tests.result }}';

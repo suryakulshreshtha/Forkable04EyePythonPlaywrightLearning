@@ -57,13 +57,13 @@ Other triggers worth knowing: `schedule` (see `nightly.yml`), `workflow_run` (se
 ```yaml
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
 ```
 
 `GITHUB_TOKEN` is minted per run. Declare the narrowest set you need. A workflow that only runs
-tests should not be able to push to your default branch. The `report` job re-declares its own
-narrower block — job-level `permissions` overrides workflow-level.
+tests should not be able to push to your default branch. The workflow-level block above gives
+every job a read-only token; the one job that needs more, `report`, asks for it on its own
+(`pull-requests: write`, to comment on the pull request). Job-level `permissions` replaces the
+workflow-level block for that job, so the write access never reaches the jobs that run tests.
 
 ---
 
@@ -385,6 +385,21 @@ on:
 Triggered **by another workflow**. This is the pattern when the publishing step needs permissions
 the test job should not have — the test job stays `contents: read`, and only this one gets
 `pages: write` and `id-token: write` (OIDC).
+
+One catch: `workflow_run` also fires when CI ran for a pull request from a fork, and
+`branches: [main]` matches a fork's own branch called `main`. So the job's `if:` publishes only
+when the CI run was a push to this repository:
+
+```yaml
+if: >-
+  github.event_name == 'workflow_dispatch' || (
+    github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.head_repository.full_name == github.repository &&
+    github.event.workflow_run.conclusion != 'skipped'
+  )
+```
+
+Without that check, anyone could open a pull request whose test report ends up on your Pages site.
 
 One-time setup: **Settings ▸ Pages ▸ Source: GitHub Actions**.
 

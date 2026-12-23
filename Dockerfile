@@ -2,8 +2,10 @@
 # every OS-level library they need. Building on anything else means fighting
 # missing .so files -- don't.
 #
-# Keep this tag in sync with the playwright version in requirements.txt.
-FROM mcr.microsoft.com/playwright/python:v1.47.0-jammy
+# Keep this tag in sync with the playwright version in requirements.txt (1.66.1):
+# a mismatch means Playwright cannot find its browsers. CI builds this image and
+# launches Chromium in it on every push (.github/workflows/docker.yml).
+FROM mcr.microsoft.com/playwright/python:v1.66.1-noble
 
 WORKDIR /work
 
@@ -13,6 +15,9 @@ COPY requirements.txt requirements-dev.txt ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
 
 COPY . .
+# Run as the image's unprivileged pwuser, not root.
+RUN chown -R pwuser:pwuser /work
+USER pwuser
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
